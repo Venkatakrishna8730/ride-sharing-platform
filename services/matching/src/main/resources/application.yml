@@ -1,0 +1,44 @@
+server:
+  port: 8084
+
+grpc:
+  port: ${GRPC_PORT:9084}
+  clients:
+    driver-location:
+      host: ${DRIVER_LOCATION_GRPC_HOST:localhost}
+      port: ${DRIVER_LOCATION_GRPC_PORT:9081}
+    pricing:
+      host: ${PRICING_GRPC_HOST:localhost}
+      port: ${PRICING_GRPC_PORT:9085}
+    trip:
+      host: ${TRIP_GRPC_HOST:localhost}
+      port: ${TRIP_GRPC_PORT:9083}
+
+spring:
+  application:
+    name: matching-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+matching:
+  offer-timeout-ms: ${MATCHING_OFFER_TIMEOUT_MS:15000}
+  search-radius-km: ${MATCHING_SEARCH_RADIUS_KM:5.0}
+  expanded-radius-km: ${MATCHING_EXPANDED_RADIUS_KM:15.0}
+  max-candidates: ${MATCHING_MAX_CANDIDATES:15}
+
+logging:
+  level:
+    com.rideplatform.matching: DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always

@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package rideplatform.matching;
+
+option java_multiple_files = true;
+option java_package = "com.rideplatform.grpc.matching";
+option java_outer_classname = "MatchingProto";
+
+service MatchingService {
+  rpc RequestMatch (RequestMatchRequest) returns (RequestMatchResponse);
+  rpc OfferAccepted (OfferDecisionRequest) returns (OfferDecisionResponse);
+  rpc OfferDeclined (OfferDecisionRequest) returns (OfferDecisionResponse);
+}
+
+message RequestMatchRequest {
+  string trip_id = 1;
+  string rider_id = 2;
+  double pickup_latitude = 3;
+  double pickup_longitude = 4;
+  string pickup_address = 5;
+  double dropoff_latitude = 6;
+  double dropoff_longitude = 7;
+  string dropoff_address = 8;
+  string currency = 9;
+}
+
+message RequestMatchResponse {
+  bool accepted = 1;
+  string message = 2;
+}
+
+message OfferDecisionRequest {
+  string trip_id = 1;
+  string driver_id = 2;
+}
+
+message OfferDecisionResponse {
+  bool success = 1;
+  string message = 2;
+}
