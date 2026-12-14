@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package rideplatform.trip;
+
+option java_multiple_files = true;
+option java_package = "com.rideplatform.grpc.trip";
+option java_outer_classname = "TripProto";
+
+service TripService {
+  rpc AssignDriver (AssignDriverRequest) returns (AssignDriverResponse);
+  rpc MarkNoDriversAvailable (NoDriversRequest) returns (NoDriversResponse);
+}
+
+message AssignDriverRequest {
+  string trip_id = 1;
+  string driver_id = 2;
+  double fare_amount = 3;
+  string currency = 4;
+  string idempotency_key = 5;
+}
+
+message AssignDriverResponse {
+  bool assigned = 1;
+  bool idempotent_replay = 2;
+  string current_status = 3;
+  string message = 4;
+}
+
+message NoDriversRequest {
+  string trip_id = 1;
+  string reason = 2;
+}
+
+message NoDriversResponse {
+  bool updated = 1;
+  string current_status = 2;
+}
