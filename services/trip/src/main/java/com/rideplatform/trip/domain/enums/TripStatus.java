@@ -12,17 +12,19 @@ public enum TripStatus {
     ARRIVING,
     IN_PROGRESS,
     COMPLETED,
-    CANCELLED;
+    CANCELLED,
+    NO_DRIVERS_AVAILABLE;
 
     // Declarative transition matrix: State -> Allowed Target States
     private static final Map<TripStatus, Set<TripStatus>> ALLOWED_TRANSITIONS = Map.of(
-        REQUESTED, Set.of(MATCHING, CANCELLED),
-        MATCHING, Set.of(ACCEPTED, CANCELLED),
+        REQUESTED, Set.of(MATCHING, ACCEPTED, NO_DRIVERS_AVAILABLE, CANCELLED),
+        MATCHING, Set.of(ACCEPTED, NO_DRIVERS_AVAILABLE, CANCELLED),
         ACCEPTED, Set.of(ARRIVING, CANCELLED),
         ARRIVING, Set.of(IN_PROGRESS, CANCELLED),
         IN_PROGRESS, Set.of(COMPLETED),
         COMPLETED, Set.of(),
-        CANCELLED, Set.of()
+        CANCELLED, Set.of(),
+        NO_DRIVERS_AVAILABLE, Set.of()
     );
 
     public boolean canTransitionTo(TripStatus target) {
@@ -41,6 +43,6 @@ public enum TripStatus {
     }
 
     public boolean isTerminal() {
-        return this == COMPLETED || this == CANCELLED;
+        return this == COMPLETED || this == CANCELLED || this == NO_DRIVERS_AVAILABLE;
     }
 }

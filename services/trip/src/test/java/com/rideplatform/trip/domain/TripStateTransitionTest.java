@@ -101,4 +101,13 @@ class TripStateTransitionTest {
         assertThrows(InvalidStateTransitionException.class, () -> trip.cancel("Tried to cancel in ride", "RIDER"));
         assertEquals(TripStatus.IN_PROGRESS, trip.getStatus());
     }
+
+    @Test
+    @DisplayName("Should allow transition to NO_DRIVERS_AVAILABLE from REQUESTED and MATCHING")
+    void shouldAllowNoDriversAvailable() {
+        trip.markNoDriversAvailable("No drivers in 15km");
+        assertEquals(TripStatus.NO_DRIVERS_AVAILABLE, trip.getStatus());
+        assertTrue(trip.getStatus().isTerminal());
+        assertThrows(InvalidStateTransitionException.class, () -> trip.accept(driverId));
+    }
 }
