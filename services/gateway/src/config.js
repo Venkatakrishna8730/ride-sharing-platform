@@ -4,7 +4,8 @@ module.exports = {
   services: {
     userAuth: process.env.USER_AUTH_URL || 'http://localhost:8082',
     trip: process.env.TRIP_URL || 'http://localhost:8083',
-    driverLocation: process.env.DRIVER_LOCATION_URL || 'http://localhost:8081'
+    driverLocation: process.env.DRIVER_LOCATION_URL || 'http://localhost:8081',
+    notification: process.env.NOTIFICATION_URL || 'http://localhost:8087'
   },
   rateLimit: {
     maxTokens: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
