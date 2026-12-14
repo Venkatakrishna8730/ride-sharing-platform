@@ -24,11 +24,19 @@ spec:
           ports:
             - containerPort: 8081
               name: http
+            - containerPort: 9081
+              name: grpc
           env:
             - name: PORT
               value: "8081"
+            - name: GRPC_PORT
+              value: "9081"
+            - name: MATCHING_GRPC_URL
+              value: "matching-service.ride-platform.svc.cluster.local:9084"
             - name: REDIS_URL
               value: "redis://redis.ride-platform.svc.cluster.local:6379"
+            - name: KAFKA_BROKERS
+              value: "kafka.ride-platform.svc.cluster.local:9092"
             - name: JWT_SECRET
               value: "dGhpcy1pcy1hLXNlY3VyZS0yNTYtYml0LXNlY3JldC1rZXktZm9yLXJpZGUtc2hhcmluZy1wbGF0Zm9ybQ=="
             - name: PRESENCE_TTL_SEC
@@ -67,5 +75,8 @@ spec:
     - port: 8081
       targetPort: 8081
       name: http
+    - port: 9081
+      targetPort: 9081
+      name: grpc
   selector:
     app.kubernetes.io/name: driver-location-service

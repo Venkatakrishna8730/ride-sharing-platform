@@ -6,3 +6,6 @@ resources:
   - trip.yaml
   - gateway.yaml
   - driver-location.yaml
+  - pricing.yaml
+  - matching.yaml
+  - notification.yaml

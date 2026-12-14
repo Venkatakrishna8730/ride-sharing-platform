@@ -24,7 +24,21 @@ spec:
           ports:
             - containerPort: 8083
               name: http
+            - containerPort: 9083
+              name: grpc
           env:
+            - name: GRPC_PORT
+              value: "9083"
+            - name: MATCHING_GRPC_HOST
+              value: "matching-service.ride-platform.svc.cluster.local"
+            - name: MATCHING_GRPC_PORT
+              value: "9084"
+            - name: DRIVER_LOCATION_GRPC_HOST
+              value: "driver-location-service.ride-platform.svc.cluster.local"
+            - name: DRIVER_LOCATION_GRPC_PORT
+              value: "9081"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.ride-platform.svc.cluster.local:9092"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres.ride-platform.svc.cluster.local:5432/ride_platform"
             - name: SPRING_DATASOURCE_USERNAME
@@ -86,5 +100,8 @@ spec:
     - port: 8083
       targetPort: 8083
       name: http
+    - port: 9083
+      targetPort: 9083
+      name: grpc
   selector:
     app.kubernetes.io/name: trip-service

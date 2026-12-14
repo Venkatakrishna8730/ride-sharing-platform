@@ -51,6 +51,7 @@ spec:
                 - localhost:9092
             initialDelaySeconds: 15
             periodSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 20
           readinessProbe:
             exec:
@@ -59,13 +60,10 @@ spec:
                 - --bootstrap-server
                 - localhost:9092
             periodSeconds: 10
-            timeoutSeconds: 5
+            timeoutSeconds: 10
           livenessProbe:
-            exec:
-              command:
-                - /opt/kafka/bin/kafka-broker-api-versions.sh
-                - --bootstrap-server
-                - localhost:9092
+            tcpSocket:
+              port: 9092
             periodSeconds: 15
             timeoutSeconds: 5
   volumeClaimTemplates:
