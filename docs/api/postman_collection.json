@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "9b1e84a2-e642-4b2a-8924-f77e68dbb551",
-    "name": "Ride Sharing Platform - Stage 1 & 2 APIs",
-    "description": "Complete collection of APIs for Stage 1 & Stage 2: User/Auth Service, Trip Service, Driver Location Telemetry & Ingestion, and API Gateway.",
+    "name": "Ride Sharing Platform - Stages 1, 2 & 3 REST APIs",
+    "description": "REST APIs for User/Auth, Trip Lifecycle, Driver Location Queries, and API Gateway. Note: Postman Collection v2.1 JSON supports HTTP requests only; create WebSocket (ws://localhost:8080/ws/driver/location and ws://localhost:8080/ws/notifications) and gRPC requests using docs/stage-3-manual-testing-guide.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -17,13 +17,28 @@
       "type": "string"
     },
     {
-      "key": "tripId",
+      "key": "riderToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driverToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "riderId",
       "value": "",
       "type": "string"
     },
     {
       "key": "driverId",
-      "value": "driver-0042",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tripId",
+      "value": "",
       "type": "string"
     }
   ],
@@ -70,27 +85,6 @@
           }
         },
         {
-          "name": "Register Driver",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"driver1@example.com\",\n  \"password\": \"SecurePass123!\",\n  \"fullName\": \"John Driver\",\n  \"phoneNumber\": \"+1987654321\",\n  \"role\": \"DRIVER\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "register"]
-            }
-          }
-        },
-        {
           "name": "Login Rider",
           "event": [
             {
@@ -100,7 +94,10 @@
                   "const response = pm.response.json();",
                   "if (response.accessToken) {",
                   "    pm.collectionVariables.set('accessToken', response.accessToken);",
-                  "    console.log('Saved accessToken to collection variables');",
+                  "    pm.collectionVariables.set('riderToken', response.accessToken);",
+                  "}",
+                  "if (response.user && response.user.id) {",
+                  "    pm.collectionVariables.set('riderId', response.user.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -127,14 +124,73 @@
           }
         },
         {
-          "name": "Get Authenticated User Profile",
+          "name": "Register Driver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"driver1@example.com\",\n  \"password\": \"SecurePass123!\",\n  \"fullName\": \"John Driver\",\n  \"phoneNumber\": \"+1987654321\",\n  \"role\": \"DRIVER\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login Driver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const response = pm.response.json();",
+                  "if (response.accessToken) {",
+                  "    pm.collectionVariables.set('driverToken', response.accessToken);",
+                  "}",
+                  "if (response.user && response.user.id) {",
+                  "    pm.collectionVariables.set('driverId', response.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"driver1@example.com\",\n  \"password\": \"SecurePass123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Authenticated Rider Profile",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{riderToken}}",
                   "type": "string"
                 }
               ]
@@ -154,7 +210,7 @@
       "name": "2. Trips & Lifecycle",
       "item": [
         {
-          "name": "Create Ride Request",
+          "name": "Create Ride Request (Triggers Matching)",
           "event": [
             {
               "listen": "test",
@@ -163,7 +219,6 @@
                   "const response = pm.response.json();",
                   "if (response.id) {",
                   "    pm.collectionVariables.set('tripId', response.id);",
-                  "    console.log('Saved tripId:', response.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -176,7 +231,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{riderToken}}",
                   "type": "string"
                 }
               ]
@@ -190,7 +245,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pickupLatitude\": 37.7749,\n  \"pickupLongitude\": -122.4194,\n  \"pickupAddress\": \"Market St, San Francisco, CA\",\n  \"dropoffLatitude\": 37.7891,\n  \"dropoffLongitude\": -122.4014,\n  \"dropoffAddress\": \"Financial District, San Francisco, CA\",\n  \"currency\": \"USD\"\n}"
+              "raw": "{\n  \"pickupLatitude\": 12.9716,\n  \"pickupLongitude\": 77.5946,\n  \"pickupAddress\": \"MG Road, Bengaluru\",\n  \"dropoffLatitude\": 12.9916,\n  \"dropoffLongitude\": 77.6146,\n  \"dropoffAddress\": \"Indiranagar, Bengaluru\",\n  \"currency\": \"USD\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/trips",
@@ -207,7 +262,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{riderToken}}",
                   "type": "string"
                 }
               ]
@@ -222,76 +277,14 @@
           }
         },
         {
-          "name": "Transition to MATCHING",
+          "name": "Transition to ARRIVING (Driver)",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"targetStatus\": \"MATCHING\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "trips", "{{tripId}}", "status"]
-            }
-          }
-        },
-        {
-          "name": "Transition to ACCEPTED (Assign Driver)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"targetStatus\": \"ACCEPTED\",\n  \"driverId\": \"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "trips", "{{tripId}}", "status"]
-            }
-          }
-        },
-        {
-          "name": "Transition to ARRIVING",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{driverToken}}",
                   "type": "string"
                 }
               ]
@@ -315,14 +308,14 @@
           }
         },
         {
-          "name": "Transition to IN_PROGRESS",
+          "name": "Transition to IN_PROGRESS (Driver)",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{driverToken}}",
                   "type": "string"
                 }
               ]
@@ -346,14 +339,14 @@
           }
         },
         {
-          "name": "Transition to COMPLETED",
+          "name": "Transition to COMPLETED (Driver)",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{driverToken}}",
                   "type": "string"
                 }
               ]
@@ -377,14 +370,14 @@
           }
         },
         {
-          "name": "Cancel Trip",
+          "name": "Cancel Trip (Rider)",
           "request": {
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{riderToken}}",
                   "type": "string"
                 }
               ]
@@ -415,7 +408,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{riderToken}}",
                   "type": "string"
                 }
               ]
@@ -427,14 +420,34 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "trips", "rider"],
               "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Driver Trip History",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
+                  "key": "token",
+                  "value": "{{driverToken}}",
+                  "type": "string"
                 }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/driver?page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trips", "driver"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
@@ -445,7 +458,7 @@
       "name": "3. Driver Location & Telemetry",
       "item": [
         {
-          "name": "Get Nearby Drivers",
+          "name": "Get Nearby Drivers (Requires Active WS Driver)",
           "request": {
             "method": "GET",
             "header": [],
@@ -454,22 +467,10 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "drivers", "nearby"],
               "query": [
-                {
-                  "key": "latitude",
-                  "value": "12.9716"
-                },
-                {
-                  "key": "longitude",
-                  "value": "77.5946"
-                },
-                {
-                  "key": "radiusKm",
-                  "value": "10"
-                },
-                {
-                  "key": "limit",
-                  "value": "50"
-                }
+                { "key": "latitude", "value": "12.9716" },
+                { "key": "longitude", "value": "77.5946" },
+                { "key": "radiusKm", "value": "10" },
+                { "key": "limit", "value": "50" }
               ]
             }
           }
@@ -483,18 +484,6 @@
               "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/location",
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "drivers", "{{driverId}}", "location"]
-            }
-          }
-        },
-        {
-          "name": "Driver Location Service Health",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["health"]
             }
           }
         }
