@@ -5,6 +5,9 @@ const path = require('path');
 const config = require('./config');
 const locationRepo = require('./redis');
 const wsServer = require('./wsServer');
+const grpcServer = require('./grpcServer');
+const kafkaProducer = require('./kafka');
+const matchingClient = require('./grpcClient');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
@@ -44,6 +47,7 @@ const server = http.createServer(async (req, res) => {
         service: 'driver-location-service',
         redis: redisHealthy ? 'CONNECTED' : 'DISCONNECTED',
         activeWebSockets: wsServer.getActiveConnectionsCount(),
+        grpcPort: config.grpcPort,
         timestamp: new Date().toISOString()
       });
     } catch (err) {
@@ -62,6 +66,7 @@ const server = http.createServer(async (req, res) => {
     const lonStr = parsedUrl.query.longitude || parsedUrl.query.lon;
     const radiusStr = parsedUrl.query.radiusKm || parsedUrl.query.radius || '5';
     const limitStr = parsedUrl.query.limit || '20';
+    const onlyAvailable = parsedUrl.query.onlyAvailable === 'true';
 
     if (!latStr || !lonStr) {
       sendJson(res, 400, {
@@ -88,7 +93,7 @@ const server = http.createServer(async (req, res) => {
 
     const startTime = process.hrtime.bigint();
     try {
-      const drivers = await locationRepo.getNearbyDrivers(lon, lat, radiusKm, limit);
+      const drivers = await locationRepo.getNearbyDrivers(lon, lat, radiusKm, limit, onlyAvailable);
       const endTime = process.hrtime.bigint();
       const durationMs = Number(endTime - startTime) / 1e6;
 
@@ -160,18 +165,29 @@ server.on('upgrade', (req, socket, head) => {
   wsServer.handleUpgrade(req, socket, head);
 });
 
-server.listen(config.port, () => {
-  console.log(`[Driver Location Service] Listening on port ${config.port}`);
+server.listen(config.port, async () => {
+  console.log(`[Driver Location Service] HTTP/WS Listening on port ${config.port}`);
   console.log(`[Driver Location Service] WebSocket endpoint ready at ws://localhost:${config.port}/ws/driver/location`);
   console.log(`[Driver Location Service] Real-time map accessible at http://localhost:${config.port}/map`);
+
+  try {
+    await grpcServer.start();
+  } catch (err) {
+    console.error('[Driver Location Service] Failed to start gRPC server:', err.message);
+  }
+
+  kafkaProducer.connect().catch(() => {});
 });
 
-const gracefulShutdown = () => {
+const gracefulShutdown = async () => {
   console.log('[Driver Location Service] Shutting down gracefully...');
   wsServer.close();
+  await grpcServer.stop();
+  matchingClient.close();
+  await kafkaProducer.disconnect();
   server.close(() => {
     locationRepo.disconnect().then(() => {
-      console.log('[Driver Location Service] Disconnected from Redis and closed HTTP server');
+      console.log('[Driver Location Service] Disconnected from Redis and closed servers');
       process.exit(0);
     });
   });

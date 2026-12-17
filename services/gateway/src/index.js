@@ -130,6 +130,8 @@ server.on('upgrade', (req, socket, head) => {
   const pathname = req.url.split('?')[0];
   if (pathname.startsWith('/ws/driver')) {
     forwardWebSocketUpgrade(config.services.driverLocation, req, socket, head);
+  } else if (pathname.startsWith('/ws/notifications')) {
+    forwardWebSocketUpgrade(config.services.notification, req, socket, head);
   } else {
     socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
     socket.destroy();
@@ -141,6 +143,7 @@ server.listen(config.port, () => {
   console.log(`[API Gateway] Routing /api/v1/auth & /api/v1/users -> ${config.services.userAuth}`);
   console.log(`[API Gateway] Routing /api/v1/trips -> ${config.services.trip}`);
   console.log(`[API Gateway] Routing /api/v1/drivers & /ws/driver -> ${config.services.driverLocation}`);
+  console.log(`[API Gateway] Routing /ws/notifications -> ${config.services.notification}`);
 });
 
 process.on('SIGTERM', () => {

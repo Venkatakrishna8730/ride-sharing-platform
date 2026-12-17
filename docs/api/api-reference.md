@@ -1,6 +1,6 @@
-# API Reference: Stage 1 (Core Services & REST)
+# API Reference: Stages 1–3 (Core Services, Real-Time Location, Pricing, Matching & Notifications)
 
-This document provides request/response contracts, schemas, headers, and `curl` commands for all Stage 1 endpoints.
+This document provides request/response contracts, WebSocket/gRPC schemas, headers, and `curl` commands for Stages 1, 2, and 3 endpoints.
 
 ---
 
@@ -257,4 +257,108 @@ Attempting an invalid transition (e.g. `REQUESTED` directly to `COMPLETED`) prod
 ### 4.4 Real-Time Moving Fleet Map
 - **URL:** `http://localhost:8080/map`
 - **Description:** Interactive Leaflet / OpenStreetMap web page displaying active driver pins moving in real time across coordinates, polling nearby drivers with live telemetry metrics.
+
+---
+
+## 5. Dynamic Pricing, Atomic Matching, Outbox & Notifications (Stage 3)
+
+> **Architecture Boundary:** `matching-service` (`:9084` gRPC) and `pricing-service` (`:9085` gRPC) are strictly **internal services** with no direct API Gateway REST routes. Drivers receive and respond to ride offers over their persistent `driver-location` WebSocket, and Riders receive assignment and live tracking pushes over their `notification` WebSocket.
+
+### 5.1 Driver Ride Offer & Decision (WebSocket -> gRPC)
+- **Protocol:** `WebSocket` (existing Driver Telemetry connection)
+- **URL:** `ws://localhost:8080/ws/driver/location?token=<driverJwt>`
+- **Incoming Offer Push (Matching -> Driver-Location gRPC `SendOffer` -> Driver WS):**
+```json
+{
+  "type": "OFFER",
+  "tripId": "c1387693-5ba2-4043-85f8-d42bcda5672e",
+  "riderId": "e70d49ea-800a-42c2-b5f7-64259b3fa455",
+  "pickupLatitude": 12.9716,
+  "pickupLongitude": 77.5946,
+  "pickupAddress": "MG Road, Bengaluru",
+  "dropoffLatitude": 12.9916,
+  "dropoffLongitude": 77.6146,
+  "dropoffAddress": "Indiranagar, Bengaluru",
+  "fareEstimate": 9.93,
+  "currency": "USD",
+  "surgeMultiplier": 1.25,
+  "expiresAt": 1794750446000
+}
+```
+- **Driver Decision (Driver WS -> Driver-Location -> Matching gRPC `OfferAccepted` / `OfferDeclined`):**
+```json
+{
+  "type": "ACCEPT",
+  "tripId": "c1387693-5ba2-4043-85f8-d42bcda5672e"
+}
+```
+*(Send `"type": "DECLINE"` to reject and cascade immediately to the next nearest unclaimed driver; 15s inactivity triggers automatic timeout cascade.)*
+- **Server Offer Acknowledgment (Server -> Driver):**
+```json
+{
+  "type": "OFFER_ACK",
+  "action": "ACCEPT",
+  "tripId": "c1387693-5ba2-4043-85f8-d42bcda5672e",
+  "success": true,
+  "message": "Driver assigned successfully"
+}
+```
+
+### 5.2 Rider Real-Time Notifications & Live Driver Tracking (WebSocket)
+- **Protocol:** `WebSocket`
+- **URL:** `ws://localhost:8080/ws/notifications?token=<riderJwt>`
+- **Connection Greeting (Server -> Rider):**
+```json
+{
+  "type": "CONNECTED",
+  "userId": "e70d49ea-800a-42c2-b5f7-64259b3fa455",
+  "role": "RIDER",
+  "message": "Notification stream active"
+}
+```
+- **Driver Assigned Push (Trip Outbox -> Kafka `ride.events` -> Notification Service -> Rider WS):**
+```json
+{
+  "type": "DRIVER_ASSIGNED",
+  "eventId": "f9a1c312-71c8-4c4e-9df2-62e29688b123",
+  "tripId": "c1387693-5ba2-4043-85f8-d42bcda5672e",
+  "riderId": "e70d49ea-800a-42c2-b5f7-64259b3fa455",
+  "driverId": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+  "status": "ACCEPTED",
+  "fareEstimate": 9.93,
+  "currency": "USD",
+  "etaMinutes": 4,
+  "occurredAt": "2026-12-10T17:35:00Z"
+}
+```
+*(Lifecycle events emitted on the same stream use the canonical `TripEventType` enum: `DRIVER_ASSIGNED`, `TRIP_ARRIVING`, `TRIP_STARTED`, `TRIP_COMPLETED`, `TRIP_CANCELLED`, `NO_DRIVERS_AVAILABLE`.)*
+- **Live Driver Position Push (Driver-Location -> Redis Pub/Sub `trip:{id}:location` -> Notification Service -> Rider WS):**
+```json
+{
+  "type": "DRIVER_LOCATION",
+  "tripId": "c1387693-5ba2-4043-85f8-d42bcda5672e",
+  "driverId": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+  "latitude": 12.9721,
+  "longitude": 77.5951,
+  "bearing": 94.5,
+  "speed": 36.0,
+  "timestamp": 1794750451000
+}
+```
+
+### 5.3 Internal gRPC Contracts & Infrastructure Keys
+- **Protobuf Definitions (`proto/`):**
+  - `driver_location.proto` (`:9081`): `FindNearby`, `SendOffer`, `UpdateDriverStatus`
+  - `pricing.proto` (`:9085`): `GetFare`
+  - `matching.proto` (`:9084`): `RequestMatch`, `OfferAccepted`, `OfferDeclined`
+  - `trip.proto` (`:9083`): `AssignDriver`, `MarkNoDriversAvailable`
+- **Redis Keys:**
+  - `claim:driver:{driverId}` (`NX PX 15000`) — atomic mutual-exclusion lock during offer window
+  - `conn:{userId}` (`TTL 60s`) — active Notification WebSocket connection presence
+  - `surge:zone:{zoneId}` / `surge:demand:{zoneId}` — cached surge multiplier and sliding-window demand counters
+  - `trip:{tripId}:location` (Redis Pub/Sub) — live active-trip location fan-out
+- **Kafka Topics:**
+  - `ride.events` (keyed by `tripId`) — emitted reliably by Trip Service `trip_outbox` relay; consumed by `notification-service` and `pricing-service`
+  - `driver.location` (keyed by `driverId`) — telemetry history stream from `driver-location-service`
+
 

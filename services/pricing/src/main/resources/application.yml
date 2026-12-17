@@ -1,0 +1,41 @@
+server:
+  port: 8085
+
+grpc:
+  port: ${GRPC_PORT:9085}
+
+spring:
+  application:
+    name: pricing-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: pricing-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+pricing:
+  base-fare: ${PRICING_BASE_FARE:2.50}
+  per-km-rate: ${PRICING_PER_KM_RATE:1.75}
+  surge-cache-ttl-sec: ${PRICING_SURGE_TTL_SEC:30}
+  demand-window-sec: ${PRICING_DEMAND_WINDOW_SEC:300}
+
+logging:
+  level:
+    com.rideplatform.pricing: DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always

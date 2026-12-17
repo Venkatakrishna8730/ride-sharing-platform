@@ -132,4 +132,11 @@ public class Trip {
         this.cancelledBy = cancelledBy != null ? cancelledBy : "SYSTEM";
         this.status = TripStatus.CANCELLED;
     }
+
+    public void markNoDriversAvailable(String reason) {
+        this.status.validateTransition(TripStatus.NO_DRIVERS_AVAILABLE);
+        this.cancellationReason = reason != null ? reason : "No available drivers nearby";
+        this.cancelledBy = "SYSTEM";
+        this.status = TripStatus.NO_DRIVERS_AVAILABLE;
+    }
 }

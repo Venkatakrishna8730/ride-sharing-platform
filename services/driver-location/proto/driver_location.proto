@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package rideplatform.location;
+
+option java_multiple_files = true;
+option java_package = "com.rideplatform.grpc.location";
+option java_outer_classname = "DriverLocationProto";
+
+service DriverLocationService {
+  rpc FindNearby (FindNearbyRequest) returns (FindNearbyResponse);
+  rpc SendOffer (SendOfferRequest) returns (SendOfferResponse);
+  rpc UpdateDriverStatus (UpdateDriverStatusRequest) returns (UpdateDriverStatusResponse);
+}
+
+message FindNearbyRequest {
+  double latitude = 1;
+  double longitude = 2;
+  double radius_km = 3;
+  int32 limit = 4;
+  bool only_available = 5;
+}
+
+message NearbyDriver {
+  string driver_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  double distance_km = 4;
+  double bearing = 5;
+  double speed = 6;
+  string status = 7;
+  int64 last_seen_at = 8;
+}
+
+message FindNearbyResponse {
+  repeated NearbyDriver drivers = 1;
+}
+
+message SendOfferRequest {
+  string driver_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  double pickup_latitude = 4;
+  double pickup_longitude = 5;
+  string pickup_address = 6;
+  double dropoff_latitude = 7;
+  double dropoff_longitude = 8;
+  string dropoff_address = 9;
+  double fare_estimate = 10;
+  string currency = 11;
+  double surge_multiplier = 12;
+  int64 expires_at_epoch_ms = 13;
+}
+
+message SendOfferResponse {
+  bool delivered = 1;
+  string reason = 2;
+}
+
+message UpdateDriverStatusRequest {
+  string driver_id = 1;
+  string status = 2;
+  string active_trip_id = 3;
+}
+
+message UpdateDriverStatusResponse {
+  bool updated = 1;
+}
