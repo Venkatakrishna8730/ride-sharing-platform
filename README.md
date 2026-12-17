@@ -1,72 +1,63 @@
-# Flagship Ride-Sharing Platform
+# Flagship Ride-Sharing Platform (Build in Public)
 
-A polyglot microservices ride-hailing backend engineered with production-grade patterns, designed to demonstrate distributed systems principles on a Kubernetes cluster.
+A polyglot microservices ride-hailing platform engineered on **Kubernetes (Minikube)** with **Spring Boot (Java 21)**, **Node.js**, **gRPC**, **WebSockets**, **Apache Kafka (KRaft)**, **Redis GEO & Pub/Sub**, and **PostgreSQL**, built stage-by-stage in public.
 
----
-
-## Architecture Overview
-
-- **Polyglot Microservices:** Spring Boot (Java 17/21) for transactional business domains and Node.js (TypeScript) for high-concurrency connection-oriented domains.
-- **Datastores:** PostgreSQL 16 (Relational & Outbox tables), Redis 7.2 (Geospatial indexing, TTL presence, and atomic locks), Apache Kafka 3.8 (KRaft mode).
-- **Communication:** REST (External API Gateway), gRPC (Internal low-latency RPC), WebSockets (Driver telemetry & push notifications), Kafka (Event streaming).
-- **Orchestration:** Production-grade Kubernetes manifests structured with Kustomize.
-
-Detailed architecture documentation, capacity estimations, and state machine diagrams are located in [`docs/design.md`](docs/design.md).
+![System Architecture](docs/ride-platform-1-architecture.png)
 
 ---
 
-## Repository Layout
+## Build-in-Public Stage Progress
 
-```
-ride-platform/
-├── services/
-│   ├── gateway/            # Node.js API Gateway (Routing, Rate-limiting, JWT)
-│   ├── user-auth/          # Spring Boot User/Auth Service
-│   ├── trip/               # Spring Boot Trip Lifecycle Service
-│   ├── matching/           # Spring Boot Matching Service
-│   ├── pricing/            # Spring Boot Dynamic Pricing Service
-│   ├── payment/            # Spring Boot Mock Payment & Saga Service
-│   ├── driver-location/    # Node.js WebSocket GPS Location Ingestion Service
-│   ├── notification/       # Node.js WebSocket Push Notification Service
-│   └── graphql-bff/        # Node.js Apollo GraphQL BFF Service
-├── web/                    # React Web Application (Rider, Driver, Admin)
-├── proto/                  # Shared Protobuf specifications for gRPC
-├── deploy/
-│   └── k8s/                # Kubernetes manifests & Kustomize overlays
-│       ├── namespace.yaml
-│       ├── kustomization.yaml
-│       └── infrastructure/
-│           ├── postgres/   # PostgreSQL 16 StatefulSet & Config
-│           ├── redis/      # Redis 7.2 StatefulSet & Config
-│           └── kafka/      # Kafka 3.8 (KRaft) StatefulSet & Config
-├── loadtest/               # k6 load testing scripts
-├── chaos/                  # Fault-injection and chaos scripts
-└── docs/
-    ├── design.md           # System design, capacity estimation, and state machines
-    └── adr/                # Architecture Decision Records
-```
+| Stage | Scope | Key Distributed Systems Patterns | Tag / Status | Walkthrough |
+| :--- | :--- | :--- | :--- | :--- |
+| **Stage 0** | Foundations, Design & K8s Infra | Polyglot split, capacity math, Kafka KRaft, Kustomize | `stage-0` ✅ | [docs/stages/stage-0.md](docs/stages/stage-0.md) |
+| **Stage 1** | Gateway, User/Auth & Trip Service | JWT propagation, token-bucket rate limit, declarative FSM, isolated Flyway | `stage-1` ✅ | [docs/stages/stage-1.md](docs/stages/stage-1.md) |
+| **Stage 2** | Real-Time Driver Location & Fleet Map | WebSocket GPS streaming, Redis `GEOADD`/`GEOSEARCH`, 10s presence TTL, Leaflet `/map` | `stage-2` ✅ | [docs/stages/stage-2.md](docs/stages/stage-2.md) |
+| **Stage 3** | Pricing, Atomic Matching, Outbox & Notifications | gRPC contracts, Redis Lua `claim:driver:*` locks, Resilience4j fallback, Transactional Outbox (`SKIP LOCKED`), Kafka `ride.events`, Redis Pub/Sub live tracking | `stage-3` ✅ | [docs/stages/stage-3.md](docs/stages/stage-3.md) |
+| **Stage 4** | Payment Saga & GraphQL BFF | Idempotent payments, Saga compensation, Apollo DataLoader CQRS read model | Planned 🔜 | — |
+| **Stage 5** | React UI, Observability, Load & Chaos | Rider/Driver/Admin UI (`web/`), k6 load tests, chaos engineering, OpenTelemetry | Planned 🔜 | — |
 
 ---
 
-## Quickstart (Infrastructure Deployment)
+## Architecture & Ride Flow
+
+![Ride Flow Sequence](docs/ride-platform-2-ride-flow.png)
+
+- **System Design & Capacity Math:** [docs/design.md](docs/design.md)
+- **Implementation Reference (Ports, Schemas, Redis Keys, Kafka Topics):** [docs/implementation-reference.md](docs/implementation-reference.md)
+- **ADRs:**
+  - [ADR 001: Polyglot Language Split](docs/adr/001-polyglot-language-split.md)
+  - [ADR 002: Datastores & Kafka KRaft](docs/adr/002-datastores-and-messaging.md)
+  - [ADR 003: Driver Offers over Location WS & Two-Layer Double-Booking Guard](docs/adr/003-offer-ws-and-double-booking-guard.md)
+- **API & Testing Guides:** [docs/api/api-reference.md](docs/api/api-reference.md) · [docs/stage-3-manual-testing-guide.md](docs/stage-3-manual-testing-guide.md) · [docs/api/postman_collection.json](docs/api/postman_collection.json)
+- **Screenshots Checklist:** [docs/images/README.md](docs/images/README.md)
+
+---
+
+## Quickstart (Minikube)
 
 ### 1. Prerequisites
-- `kubectl` $\ge v1.28$
-- Kubernetes cluster (e.g. Minikube, Kind, or remote cluster)
-- Java 17 or 21
-- Node.js $\ge 20$
+- `minikube` (`>= 3584 MB` RAM recommended for all 13 pods including observability UIs) & `kubectl >= v1.28`
+- Docker, Java 21, Node.js `>= 20`, Python 3 (for Stage 3 E2E verification)
 
-### 2. Deploy Core Infrastructure via Kustomize
+### 2. Build All Images & Deploy Full Stack
 ```bash
-kubectl apply -k deploy/k8s/
+minikube start --memory=3584 --cpus=2
+./scripts/rebuild-images.sh --deploy
 ```
 
-This provisions under the `ride-platform` namespace:
-- **PostgreSQL 16:** StatefulSet + Service (`postgres.ride-platform.svc.cluster.local:5432`)
-- **Redis 7.2:** StatefulSet + Service (`redis.ride-platform.svc.cluster.local:6379`)
-- **Apache Kafka 3.8 (KRaft):** StatefulSet + Headless & ClusterIP Services (`kafka.ride-platform.svc.cluster.local:9092`)
-
-### 3. Verify Deployment
+### 3. Port-Forward API Gateway & Observability UIs
 ```bash
-kubectl get all -n ride-platform
+./scripts/port-forward-all.sh
+```
+- **API Gateway & Live Fleet Map:** `http://localhost:8080` (`http://localhost:8080/map`)
+- **Kafka UI:** `http://localhost:8090`
+- **Redis Commander:** `http://localhost:8091`
+- **Adminer (PostgreSQL):** `http://localhost:8092` (Server: `postgres.ride-platform.svc.cluster.local`, User: `postgres`, Password: `postgrespassword`, DB: `ride_platform`)
+
+### 4. Run End-to-End Verifications
+```bash
+./scripts/test-stage-1-flow.sh
+./scripts/test-stage-2-flow.sh
+./scripts/test-stage-3-flow.sh
 ```
