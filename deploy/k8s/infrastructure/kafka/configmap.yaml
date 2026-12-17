@@ -17,3 +17,5 @@ data:
   KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
   KAFKA_NUM_PARTITIONS: "3"
   KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+  KAFKA_HEAP_OPTS: "-Xmx192m -Xms96m"
+  KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -Djava.awt.headless=true"

@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: backend
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: pricing-service
@@ -35,13 +37,15 @@ spec:
               value: "6379"
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: "kafka.ride-platform.svc.cluster.local:9092"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms48m -Xmx128m -Xss256k -XX:+UseSerialGC -XX:MaxMetaspaceSize=144m"
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
+              cpu: 75m
+              memory: 192Mi
             limits:
               cpu: 500m
-              memory: 512Mi
+              memory: 384Mi
           startupProbe:
             httpGet:
               path: /actuator/health

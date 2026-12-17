@@ -36,11 +36,11 @@ spec:
               subPath: postgres
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
+              cpu: 50m
+              memory: 128Mi
             limits:
-              cpu: 500m
-              memory: 512Mi
+              cpu: 400m
+              memory: 384Mi
           livenessProbe:
             exec:
               command:

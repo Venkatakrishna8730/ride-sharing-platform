@@ -44,13 +44,19 @@ echo "=========================================================="
 echo " Ride-Sharing Platform: Clean & Rebuild Service Images"
 echo "=========================================================="
 
-# 1. Ensure Minikube is running
+# 1. Ensure Minikube is running with enough memory (>= 3584MB recommended for full stack + UI pods)
 echo -e "\n[1/5] Checking Minikube status..."
 if ! minikube status >/dev/null 2>&1; then
-  echo "Minikube is not running. Starting Minikube..."
-  minikube start
+  echo "Minikube is not running. Starting Minikube (memory=3584MB, cpus=2)..."
+  minikube start --memory=3584 --cpus=2
 fi
 minikube status
+
+# Free memory inside Minikube while rebuilding Java images if deployments are currently running
+if kubectl get namespace ride-platform >/dev/null 2>&1; then
+  echo "Scaling down existing deployments during image build to prevent Minikube OOM..."
+  kubectl scale deployment --all --replicas=0 -n ride-platform >/dev/null 2>&1 || true
+fi
 
 # 2. Clean Host Docker ride-platform images & dangling layers
 echo -e "\n[2/5] Inspecting & cleaning Host Docker images..."
@@ -80,10 +86,17 @@ echo -e "\n[5/5] Rebuilt ride-platform images in Minikube:"
 docker images --filter "reference=ride-platform/*"
 
 if [ "${DO_DEPLOY}" = true ]; then
-  echo -e "\nApplying Kubernetes manifests and restarting deployments..."
+  echo -e "\nApplying Kubernetes manifests and starting pods in staggered waves..."
   kubectl apply -k deploy/k8s/
-  kubectl rollout restart deployment -n ride-platform
-  kubectl wait --for=condition=ready pod --all -n ride-platform --timeout=240s
+  kubectl scale deployment --all --replicas=0 -n ride-platform
+  kubectl rollout restart statefulset/kafka -n ride-platform >/dev/null 2>&1 || true
+  kubectl wait --for=condition=ready pod/postgres-0 pod/redis-0 pod/kafka-0 -n ride-platform --timeout=300s
+  kubectl scale deployment api-gateway driver-location-service notification-service adminer redis-commander --replicas=1 -n ride-platform
+  kubectl scale deployment user-auth-service trip-service --replicas=1 -n ride-platform
+  kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=user-auth-service -n ride-platform --timeout=120s
+  kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=trip-service -n ride-platform --timeout=120s
+  kubectl scale deployment pricing-service matching-service kafka-ui --replicas=1 -n ride-platform
+  kubectl wait --for=condition=ready pod --all -n ride-platform --timeout=180s
   kubectl get pods -n ride-platform
 else
   echo -e "\nNext steps to deploy & verify:"

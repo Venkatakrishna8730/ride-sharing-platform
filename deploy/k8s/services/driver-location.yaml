@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: telemetry
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: driver-location-service

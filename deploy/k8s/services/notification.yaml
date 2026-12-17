@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: messaging
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: notification-service

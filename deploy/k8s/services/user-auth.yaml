@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: backend
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: user-auth-service
@@ -45,13 +47,15 @@ spec:
               value: "true"
             - name: SPRING_FLYWAY_BASELINE_VERSION
               value: "0"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms48m -Xmx128m -Xss256k -XX:+UseSerialGC -XX:MaxMetaspaceSize=144m"
           resources:
             requests:
-              cpu: 150m
-              memory: 384Mi
+              cpu: 75m
+              memory: 192Mi
             limits:
-              cpu: 1000m
-              memory: 768Mi
+              cpu: 500m
+              memory: 384Mi
           startupProbe:
             httpGet:
               path: /actuator/health
